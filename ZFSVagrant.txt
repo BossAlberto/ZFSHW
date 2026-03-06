@@ -1,0 +1,31 @@
+Vagrant.configure("2") do |config|
+  # Базовый образ Ubuntu 24.04
+  config.vm.box = "ubuntu/noble64"
+  config.vm.hostname = "zfs-lab"
+
+  # Настройки провайдера VirtualBox
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = "4096"   # 4 ГБ ОЗУ
+    vb.cpus = 2
+
+    # Создание 8 дополнительных дисков по 512 МБ
+    (1..8).each do |i|
+      disk = "./zfs-disk-#{i}.vdi"
+      unless File.exist?(disk)
+        vb.customize ['createhd', '--filename', disk, '--size', 512]   # размер в МБ
+      end
+      # Подключение диска к контроллеру SATA (порт 0 занят системным диском)
+      vb.customize ['storageattach', :id, '--storagectl', 'SATA Controller',
+                    '--port', i, '--device', 0, '--type', 'hdd', '--medium', disk]
+    end
+  end
+
+  # Копирование bash-скрипта в виртуальную машину
+  config.vm.provision "file", source: "zfs_hw.sh", destination: "/home/vagrant/zfs_hw.sh"
+
+  # Выполнение скрипта от root
+  config.vm.provision "shell", inline: <<-SHELL
+    chmod +x /home/vagrant/zfs_hw.sh
+    sudo /home/vagrant/zfs_hw.sh
+  SHELL
+end
